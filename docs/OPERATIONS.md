@@ -29,7 +29,7 @@ The nginx server block must include the snippet, for example `include /etc/nginx
 
 ## Every week
 
-1. `npm run report:freshness`. It exits with an error when most prices are too old. A daily timer runs the same check.
+1. `npm run report:freshness`. It exits with an error when most prices are too old. A daily timer runs the same check. If the app runs on the sample data, the timer first moves the sample prices up to today (`npm run sample:refresh`). It never touches real data: it skips the refresh when `DATA_DIR` points elsewhere, or when `data/sample` holds any price whose source isn't `sample`.
 2. `npm run report:unmatched`. Add the common ones as aliases or items.
 3. `npm run review -- list`, then `approve` or `reject` each waiting price.
 4. `npm run review -- reports`. Check each reported price in the shop or against a receipt, and fix it with a new price row.

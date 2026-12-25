@@ -72,6 +72,7 @@ Anything that needs a paid or outside service sits behind an interface with a lo
 | Command | What it does |
 | --- | --- |
 | `npm run sample:generate` | Rewrites the made-up sample data with today's dates |
+| `npm run sample:refresh` | Moves the sample prices up to today if they aren't already. Safe while the app runs, and leaves real data alone. Runs on every start and once a day from the timer |
 | `npm run import:prices -- <file.csv>` | Checks and adds prices. Bad rows are reported, big jumps are held back in `flagged.csv`, add `--accept-flagged` after checking them |
 | `npm run import:catalog -- <file.csv> --kind shops` | Adds or updates `shops`, `items`, `aliases` or `products` |
 | `npm run report:freshness` | How many prices are fresh, near the limit or stale. Exits with 2 when most are unusable |

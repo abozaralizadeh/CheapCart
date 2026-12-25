@@ -12,6 +12,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "sample:generate": "tsx scripts/generate-sample.ts",
+    "sample:refresh": "tsx scripts/ensure-sample.ts",
     "import:catalog": "tsx scripts/import-catalog.ts",
     "import:prices": "tsx scripts/import-prices.ts",
     "report:freshness": "tsx scripts/report-freshness.ts",

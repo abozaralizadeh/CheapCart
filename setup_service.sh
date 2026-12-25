@@ -146,7 +146,7 @@ ProtectSystem=full
 WantedBy=multi-user.target
 UNIT
 
-say "Writing the daily freshness check and backup"
+say "Writing the daily sample refresh, freshness check and backup"
 cat > "/etc/systemd/system/$SERVICE-freshness.service" <<UNIT
 [Unit]
 Description=CheapCart price freshness check for $SERVICE (fails when most prices are stale)
@@ -157,6 +157,8 @@ User=$APP_USER
 WorkingDirectory=$APP_DIR
 EnvironmentFile=-$APP_DIR/.env
 Environment=PATH=$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin
+# Sample prices only. Does nothing when DATA_DIR points at real data.
+ExecStartPre=$NPM_BIN run sample:refresh
 ExecStart=$NPM_BIN run report:freshness
 UNIT
 cat > "/etc/systemd/system/$SERVICE-freshness.timer" <<UNIT

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { toCsv } from "./csv";
+import type { Config } from "./config";
+import { readCsvFile, toCsv } from "./csv";
 import { FILES, toIsoDate, DAY_MS } from "./validate";
 
 /**
@@ -175,7 +176,8 @@ function mulberry32(seed: number) {
 export const SAMPLE_LABEL =
   "SAMPLE DATA. Every shop, product and price in this folder is made up. None of it comes from a real shop.";
 
-export function generateSample(outDir: string, now = new Date(), currency = "EUR"): { shops: number; items: number; products: number; prices: number } {
+/** Writes the sample folder. With keepCatalog, shops, items, aliases and products that already exist are left alone. */
+export function generateSample(outDir: string, now = new Date(), currency = "EUR", keepCatalog = false): { shops: number; items: number; products: number; prices: number } {
   const rand = mulberry32(42);
   fs.mkdirSync(outDir, { recursive: true });
   const day = (offset: number) => toIsoDate(new Date(now.getTime() + offset * DAY_MS));
@@ -260,8 +262,14 @@ export function generateSample(outDir: string, now = new Date(), currency = "EUR
     }
   }
 
-  const write = (key: keyof typeof FILES, rows: (string | number | boolean)[][]) =>
-    fs.writeFileSync(path.join(outDir, FILES[key].file), toCsv([...FILES[key].headers], rows));
+  // Written next to the target and renamed over it, so a running app never reads half a file.
+  const write = (key: keyof typeof FILES, rows: (string | number | boolean)[][]) => {
+    const file = path.join(outDir, FILES[key].file);
+    if (keepCatalog && key !== "prices" && fs.existsSync(file)) return;
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, toCsv([...FILES[key].headers], rows));
+    fs.renameSync(tmp, file);
+  };
   write("shops", shopRows);
   write("items", itemRows);
   write("aliases", aliasRows);
@@ -269,4 +277,24 @@ export function generateSample(outDir: string, now = new Date(), currency = "EUR
   write("prices", priceRows);
   fs.writeFileSync(path.join(outDir, "SAMPLE-DATA.txt"), SAMPLE_LABEL + "\n");
   return { shops: shopRows.length, items: itemRows.length, products: productRows.length, prices: priceRows.length };
+}
+
+export type RefreshResult =
+  | { status: "refreshed"; prices: number }
+  | { status: "current" | "not-sample-folder" | "has-other-prices" };
+
+/**
+ * Moves the sample prices up to today. Safe to run while the app is up, and does nothing when they
+ * already are from today. It only ever replaces prices with the source "sample": if DATA_DIR points
+ * elsewhere, or anyone has added other prices to the sample folder, everything stays as it is.
+ */
+export function refreshSample(cfg: Config, sampleDir: string, now = new Date()): RefreshResult {
+  if (path.resolve(cfg.dataDir) !== path.resolve(sampleDir)) return { status: "not-sample-folder" };
+  const file = path.join(sampleDir, FILES.prices.file);
+  const rows = fs.existsSync(file) ? readCsvFile(file) : [];
+  if (rows.some((r) => r.source !== "sample")) return { status: "has-other-prices" };
+  const today = toIsoDate(now);
+  // The dates in the file decide, not its age on disk: a daily timer can fire a little under 24 hours apart.
+  if (rows.some((r) => r.seen_on >= today)) return { status: "current" };
+  return { status: "refreshed", prices: generateSample(sampleDir, now, cfg.currency, true).prices };
 }
